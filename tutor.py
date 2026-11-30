@@ -967,6 +967,9 @@ if "show_text_input" not in st.session_state:
 if "audio_turn_count" not in st.session_state:
     st.session_state.audio_turn_count = 0
 
+if "show_flashcards" not in st.session_state:
+    st.session_state.show_flashcards = False
+
 # -----------------------------------------------------------------------------
 # Sidebar: Settings & Controls
 # -----------------------------------------------------------------------------
@@ -982,6 +985,20 @@ personas_data = yaml_config.get("personas", {
 
 with st.sidebar:
     st.title("🇪🇸 Configuración")
+
+    # View Mode Navigation
+    nav_view = st.radio(
+        "Navegación",
+        options=["💬 Conversación", "🎴 Flashcards"],
+        index=1 if st.session_state.show_flashcards else 0,
+        horizontal=True,
+        label_visibility="collapsed"
+    )
+    if (nav_view == "🎴 Flashcards") != st.session_state.show_flashcards:
+        st.session_state.show_flashcards = (nav_view == "🎴 Flashcards")
+        st.rerun()
+
+    st.divider()
     
     # Persona Selector
     persona_names = list(personas_data.keys())
@@ -1041,11 +1058,22 @@ current_persona = personas_data.get(st.session_state.selected_persona, {})
 avatar_img = current_persona.get("avatar_path", "assets/gabby.jpg")
 banner_img = current_persona.get("banner_path", "assets/gabby-banner.jpg")
 
-if "show_flashcards" not in st.session_state:
-    st.session_state.show_flashcards = False
+# -----------------------------------------------------------------------------
+# Top Navigation Tabs
+# -----------------------------------------------------------------------------
+selected_tab = st.segmented_control(
+    "Navegación Principal",
+    options=["💬 Conversación", "🎴 Flashcards"],
+    default="🎴 Flashcards" if st.session_state.show_flashcards else "💬 Conversación",
+    label_visibility="collapsed",
+    key="top_segmented_nav"
+)
+if selected_tab and (selected_tab == "🎴 Flashcards") != st.session_state.show_flashcards:
+    st.session_state.show_flashcards = (selected_tab == "🎴 Flashcards")
+    st.rerun()
 
 # =============================================================================
-# VIEW 1: 🎴 Flashcard Deck (When toggled via book icon)
+# VIEW 1: 🎴 Flashcard Deck
 # =============================================================================
 if st.session_state.show_flashcards:
     col_back, col_title = st.columns([1, 5], vertical_alignment="center")
