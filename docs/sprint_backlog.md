@@ -34,7 +34,7 @@
 * [x] **Task 1.6.6:** Move Firestore vocabulary saving to asynchronous daemon threads (`threading.Thread`) to eliminate multi-turn UI rendering freezes.
 * [x] **Task 1.6.7:** Replace quota-limited Gemini TTS with Microsoft Edge Neural TTS (`edge-tts` — `es-MX-DaliaNeural`), adding Google Translate TTS fallback for unlimited high-fidelity speech.
 * [x] **Task 1.6.8:** Pin circular Push-to-Talk button to viewport bottom center with `9.5rem` viewport clearance to prevent mobile keyboard overlapping.
-
+* [x] **Task 1.6.9:** Change UI screen labels, tooltips, and status messages from Spanish to English for beginners.
 --- 
 
 ## 🎯 [x] CHECKPOINT 1.7: Containerize & Deploy to Google Cloud Run

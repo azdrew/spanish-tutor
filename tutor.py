@@ -984,12 +984,12 @@ personas_data = yaml_config.get("personas", {
 })
 
 with st.sidebar:
-    st.title("🇪🇸 Configuración")
+    st.title("🇪🇸 Settings")
 
     # View Mode Navigation
     nav_view = st.radio(
-        "Navegación",
-        options=["💬 Conversación", "🎴 Flashcards"],
+        "Navigation",
+        options=["💬 Conversation", "🎴 Flashcards"],
         index=1 if st.session_state.show_flashcards else 0,
         horizontal=True,
         label_visibility="collapsed"
@@ -1034,9 +1034,9 @@ with st.sidebar:
     )
 
     autoplay_voice = st.checkbox(
-        "🔊 Auto-reproducir voz del tutor",
+        "🔊 Auto-play tutor voice",
         value=True,
-        help="Reproduce el audio automáticamente cuando Gabby responde."
+        help="Automatically play audio when Gabby responds."
     )
 
     st.divider()
@@ -1062,9 +1062,9 @@ banner_img = current_persona.get("banner_path", "assets/gabby-banner.jpg")
 # Top Navigation Tabs
 # -----------------------------------------------------------------------------
 selected_tab = st.segmented_control(
-    "Navegación Principal",
-    options=["💬 Conversación", "🎴 Flashcards"],
-    default="🎴 Flashcards" if st.session_state.show_flashcards else "💬 Conversación",
+    "Main Navigation",
+    options=["💬 Conversation", "🎴 Flashcards"],
+    default="🎴 Flashcards" if st.session_state.show_flashcards else "💬 Conversation",
     label_visibility="collapsed",
     key="top_segmented_nav"
 )
@@ -1078,25 +1078,25 @@ if selected_tab and (selected_tab == "🎴 Flashcards") != st.session_state.show
 if st.session_state.show_flashcards:
     col_back, col_title = st.columns([1, 5], vertical_alignment="center")
     with col_back:
-        if st.button("← Volver", key="btn_back_practice"):
+        if st.button("← Back", key="btn_back_practice"):
             st.session_state.show_flashcards = False
             st.rerun()
     with col_title:
-        st.subheader("🎴 Mazo de Flashcards (Sistema Leitner SRS)")
-    st.caption("Repasa tus palabras guardadas automáticamente durante las conversaciones.")
+        st.subheader("🎴 Flashcard Deck (Leitner SRS)")
+    st.caption("Review words automatically saved during your conversations.")
 
     preset_decks = yaml_config.get("preset_decks", {})
     col_fc1, col_fc2 = st.columns([2, 1])
     with col_fc1:
-        st.subheader("📚 Mazos Temáticos Disponibles")
+        st.subheader("📚 Available Topic Decks")
         for deck_name, cards in preset_decks.items():
-            with st.expander(f"📦 {deck_name} ({len(cards)} palabras)"):
+            with st.expander(f"📦 {deck_name} ({len(cards)} words)"):
                 for sp, data in cards.items():
                     st.write(f"🇪🇸 **{sp}** ➔ 🇬🇧 _{data.get('english', '')}_ (Box {data.get('box', 1)})")
     with col_fc2:
-        st.subheader("📊 Progreso Leitner")
-        st.metric(label="Palabras Guardadas", value="0", delta="En sincronización")
-        st.info("💡 En la siguiente iteración de Checkpoint 2, podrás repasar tarjetas interactivas con imágenes de Pexels y audio de voz.")
+        st.subheader("📊 Leitner Progress")
+        st.metric(label="Saved Words", value="0", delta="Syncing")
+        st.info("💡 In the next Checkpoint 2 update, you'll be able to review interactive flashcards with Pexels images and voice audio.")
 
 # =============================================================================
 # VIEW 2: 💬 Practice Session (Default Voice-First Experience)
@@ -1123,8 +1123,8 @@ else:
             st.markdown(
                 f"""<div style="display: flex; align-items: center; gap: 8px;">
                     <strong style="font-size: 1.05rem; color: #1F2937;">{st.session_state.selected_persona}</strong>
-                    <span style="font-size: 0.75rem; background: #EDE9FE; color: #7026ED; padding: 2px 8px; border-radius: 12px; font-weight: 600;">A2 · Conversación</span>
-                    <span style="font-size: 0.8rem; color: #10B981; font-weight: 500;">● En línea</span>
+                    <span style="font-size: 0.75rem; background: #EDE9FE; color: #7026ED; padding: 2px 8px; border-radius: 12px; font-weight: 600;">A2 · Conversation</span>
+                    <span style="font-size: 0.8rem; color: #10B981; font-weight: 500;">● Online</span>
                 </div>""",
                 unsafe_allow_html=True
             )
@@ -1157,7 +1157,7 @@ else:
                     col_replay, col_trans, _spacer = st.columns([1, 1, 10], vertical_alignment="center")
 
                     with col_replay:
-                        if st.button("🔊", key=f"audio_btn_{idx}", help="Reproducir voz del tutor"):
+                        if st.button("🔊", key=f"audio_btn_{idx}", help="Play tutor voice"):
                             if not msg.get("audio"):
                                 with st.spinner("🎙️..."):
                                     msg["audio"] = synthesize_speech(
@@ -1170,7 +1170,7 @@ else:
 
                     is_translated = st.session_state.get(f"show_trans_{idx}", False)
                     with col_trans:
-                        if st.button("文A", key=f"trans_btn_{idx}", help="Google Translate - Traducción al inglés"):
+                        if st.button("文A", key=f"trans_btn_{idx}", help="Translate to English"):
                             st.session_state[f"show_trans_{idx}"] = not is_translated
                             if not is_translated and not msg.get("translation"):
                                 with st.spinner("🈳..."):
@@ -1197,7 +1197,7 @@ else:
 
                 elif role == "user" and msg.get("audio"):
                     # Student voice replay: Little speaker icon right inside the student's response bubble
-                    if st.button("🔊", key=f"user_audio_btn_{idx}", help="Escuchar tu grabación"):
+                    if st.button("🔊", key=f"user_audio_btn_{idx}", help="Play your recording"):
                         st.session_state[f"play_user_audio_{idx}"] = True
                         st.rerun()
 
@@ -1226,14 +1226,14 @@ else:
             # Voice Mode: Left (+) button and Center Push-to-Talk button
             col_plus, col_mic = st.columns([1, 4], vertical_alignment="center")
             with col_plus:
-                if st.button("＋", key="toggle_text_mode", help="Cambiar a escribir texto"):
+                if st.button("＋", key="toggle_text_mode", help="Switch to text input"):
                     st.session_state.show_text_input = True
                     st.rerun()
             with col_mic:
-                audio_val = st.audio_input("Hablar", label_visibility="collapsed", key=f"push_to_talk_{st.session_state.audio_turn_count}")
+                audio_val = st.audio_input("Speak", label_visibility="collapsed", key=f"push_to_talk_{st.session_state.audio_turn_count}")
         else:
             # Text Mode: clean chat input
-            text_val = st.chat_input("Escribe un mensaje en español...", key="chat_input_field")
+            text_val = st.chat_input("Type a message in Spanish...", key="chat_input_field")
 
     user_input = None
     input_is_audio = False
@@ -1256,7 +1256,7 @@ else:
     if user_input:
         gemini_client = get_gemini_client()
         if not gemini_client:
-            st.error("GEMINI_API_KEY no encontrada. Revisa los secrets.")
+            st.error("GEMINI_API_KEY not found. Please check your secrets configuration.")
         else:
             # Build System Instruction with Structured JSON format specification
             system_instruction = f"""
@@ -1280,7 +1280,7 @@ You must respond with a valid JSON object containing exactly two string fields:
                 if input_is_audio:
                     with st.chat_message("user"):
                         user_msg_placeholder = st.empty()
-                        user_msg_placeholder.markdown("🎙️ _Transcribiendo audio..._")
+                        user_msg_placeholder.markdown("🎙️ _Transcribing audio..._")
                     latest_part = types.Part.from_bytes(
                         data=audio_val.getvalue(),
                         mime_type="audio/wav"
@@ -1345,7 +1345,7 @@ You must respond with a valid JSON object containing exactly two string fields:
 
                         # Resolve user transcription and persist as text message
                         if input_is_audio:
-                            user_transcription = turn_data.get("transcription", "").strip() or "🎙️ [Audio grabado]"
+                            user_transcription = turn_data.get("transcription", "").strip() or "🎙️ [Recorded audio]"
                             user_msg_placeholder.markdown(user_transcription)
                             st.session_state.messages.append({
                                 "role": "user",
@@ -1395,6 +1395,6 @@ You must respond with a valid JSON object containing exactly two string fields:
                     else:
                         typing_placeholder.empty()
                         if input_is_audio:
-                            user_msg_placeholder.markdown("⚠️ _No se pudo procesar el audio._")
+                            user_msg_placeholder.markdown("⚠️ _Could not process audio._")
                             st.session_state.audio_turn_count += 1
                         st.error(f"Error communicating with Gemini: {last_err}")
