@@ -1,0 +1,39 @@
+# Git & CI
+.git
+.gitignore
+.github
+
+# Python cache & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+
+# Local secrets & credentials (never bake into image)
+.env
+.env.*
+firebase-key.json
+*service-account*.json
+*credentials*.json
+
+# Documentation & repo notes
+docs/
+*.md
+
+# Docker & Cloud Build files
+Dockerfile
+.dockerignore
+.gcloudignore
+cloudbuild.yaml
+
+# macOS & IDE clutter
+.DS_Store
+.vscode/
+.idea/
+
+# Logs & temporary files
+*.log
+tmp/
