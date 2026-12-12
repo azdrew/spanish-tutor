@@ -1,0 +1,10 @@
+node_modules/
+dist/
+*.tsbuildinfo
+.env
+.env.local
+.DS_Store
+
+# Override root Python .gitignore rule for lib/
+!src/lib/
+!src/lib/*

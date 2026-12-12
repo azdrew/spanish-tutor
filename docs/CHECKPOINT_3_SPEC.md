@@ -166,10 +166,10 @@ Accepts JSON:
 - [x] **Verify:** Run `uvicorn main:app --reload --port 8080` locally and confirm `/api/health`, `/api/config`, `/api/tts`, and `/api/flashcards` respond cleanly.
 
 ### Phase 2: Frontend Scaffold & Voice Loop
-- [ ] Scaffold `frontend/` with Vite + React + TypeScript + Tailwind.
-- [ ] Build `App.tsx`, `TopNav.tsx`, `HeroBanner.tsx`, `ChatFeed.tsx`, `MessageBubble.tsx`, and `VoiceDock.tsx`.
-- [ ] Wire `lib/api.ts` to `VITE_API_BASE_URL` and test end-to-end voice recording (`MediaRecorder`), `/api/chat`, auto-playback via `/api/tts` at `0.8x / 1.0x / 1.2x`, and `✎` text fallback locally.
-- [ ] **Verify:** Confirm hero banner collapses cleanly on turn 2, `文A Traducir` toggles with zero flicker, and `[SAVE]` tags appear in Firestore and increment the Flashcards badge.
+- [x] Scaffold `frontend/` with Vite + React + TypeScript + Tailwind.
+- [x] Build `App.tsx`, `TopNav.tsx`, `HeroBanner.tsx`, `ChatFeed.tsx`, `MessageBubble.tsx`, and `VoiceDock.tsx`.
+- [x] Wire `lib/api.ts` to `VITE_API_BASE_URL` and test end-to-end voice recording (`MediaRecorder`), `/api/chat`, auto-playback via `/api/tts` at `0.8x / 1.0x / 1.2x`, and `✎` text fallback locally.
+- [x] **Verify:** Confirm hero banner collapses cleanly on turn 2, `文A Traducir` toggles with zero flicker, and `[SAVE]` tags appear in Firestore and increment the Flashcards badge.
 
 ### Phase 3: Interactive Leitner Flashcards (Task 2.7)
 - [ ] Build `FlashcardView.tsx` and `LeitnerCard.tsx`.

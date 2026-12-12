@@ -1,0 +1,21 @@
+{
+  "name": "Spanish Tutor AI",
+  "short_name": "Spanish Tutor",
+  "description": "AI-powered Latin American Spanish voice tutor and Leitner flashcard trainer.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F8FAFC",
+  "theme_color": "#7026ED",
+  "icons": [
+    {
+      "src": "/assets/gabby.jpg",
+      "sizes": "192x192",
+      "type": "image/jpeg"
+    },
+    {
+      "src": "/assets/gabby.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg"
+    }
+  ]
+}
