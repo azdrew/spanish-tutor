@@ -172,9 +172,9 @@ Accepts JSON:
 - [x] **Verify:** Confirm hero banner collapses cleanly on turn 2, `文A Traducir` toggles with zero flicker, and `[SAVE]` tags appear in Firestore and increment the Flashcards badge.
 
 ### Phase 3: Interactive Leitner Flashcards (Task 2.7)
-- [ ] Build `FlashcardView.tsx` and `LeitnerCard.tsx`.
-- [ ] Connect `GET /api/flashcards` and optimistic `PATCH /api/flashcards/{word_id}` updates for **Again** and **Good**.
-- [ ] Wire starter decks from `/api/config` alongside the live `Due Today` Firestore queue.
+- [x] Build `FlashcardView.tsx` and `LeitnerCard.tsx`.
+- [x] Connect `GET /api/flashcards` and optimistic `PATCH /api/flashcards/{word_id}` updates for **Again** and **Good**.
+- [x] Wire starter decks from `/api/config` alongside the live `Due Today` Firestore queue.
 - [ ] **Verify:** Flip a card, play inline `🔊` TTS without flipping, mark **Good** / **Again**, refresh the page, and confirm updated Leitner box and `next_review_at` persisted in Firestore.
 
 ### Phase 4: Deployment, DNS Cutover & Doc Sync

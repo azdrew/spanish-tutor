@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChatFeed } from './components/ChatFeed';
+import { FlashcardView } from './components/FlashcardView';
 import { HeroBanner } from './components/HeroBanner';
 import type { ChatMessage } from './components/MessageBubble';
 import { SettingsDrawer } from './components/SettingsDrawer';
@@ -9,8 +10,10 @@ import {
   fetchConfig,
   fetchFlashcards,
   fetchTtsAudio,
+  reviewFlashcard,
   sendChatTurn,
   type FeedbackRigor,
+  type Flashcard,
   type Persona,
   type PlaybackRate,
   type StarterDeck,
@@ -87,9 +90,12 @@ export default function App() {
   const [isSending, setIsSending] = useState(false);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
-  const [dueCount, setDueCount] = useState<number>(0);
+  const [dueCards, setDueCards] = useState<Flashcard[]>([]);
+  const [flashcardsLoading, setFlashcardsLoading] = useState<boolean>(true);
   const [apiConnected, setApiConnected] = useState<boolean>(false);
   const [firestoreConnected, setFirestoreConnected] = useState<boolean>(false);
+
+  const dueCount = dueCards.length;
 
   const [playingMessageId, setPlayingMessageId] = useState<string | null>(null);
   const [loadingAudioId, setLoadingAudioId] = useState<string | null>(null);
@@ -141,7 +147,20 @@ export default function App() {
     }
   };
 
-  // Load config & live due flashcards count on mount
+  const refreshFlashcards = useCallback(async () => {
+    setFlashcardsLoading(true);
+    try {
+      const data = await fetchFlashcards();
+      setDueCards(data.due_cards ?? []);
+      setFirestoreConnected(Boolean(data.firestore_connected));
+    } catch (err) {
+      console.warn('Could not load /api/flashcards:', err);
+    } finally {
+      setFlashcardsLoading(false);
+    }
+  }, []);
+
+  // Load config & live due flashcards on mount
   useEffect(() => {
     let cancelled = false;
 
@@ -160,21 +179,12 @@ export default function App() {
         console.warn('Could not load /api/config, using fallback defaults:', err);
       });
 
-    fetchFlashcards()
-      .then((data) => {
-        if (!cancelled) {
-          setDueCount(data.due_count ?? 0);
-          setFirestoreConnected(Boolean(data.firestore_connected));
-        }
-      })
-      .catch((err) => {
-        console.warn('Could not load /api/flashcards:', err);
-      });
+    void refreshFlashcards();
 
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [refreshFlashcards]);
 
   // Clean up object URLs on unmount
   useEffect(() => {
@@ -288,7 +298,18 @@ export default function App() {
       ]);
 
       if (response.saved_words && response.saved_words.length > 0) {
-        setDueCount((count) => count + response.saved_words.length);
+        setDueCards((prev) => {
+          const existingIds = new Set(prev.map((c) => c.id));
+          const additions: Flashcard[] = response.saved_words
+            .filter((w) => !existingIds.has(w.id))
+            .map((w) => ({
+              id: w.id,
+              spanish: w.spanish,
+              english: w.english,
+              box: 1,
+            }));
+          return [...additions, ...prev];
+        });
       }
 
       if (autoplayVoice) {
@@ -302,6 +323,29 @@ export default function App() {
       setIsSending(false);
     }
   };
+
+  const handleReviewDueCard = useCallback(
+    (wordId: string, result: 'again' | 'good') => {
+      // Optimistically update the local due queue immediately
+      setDueCards((prev) => {
+        const idx = prev.findIndex((c) => c.id === wordId);
+        if (idx === -1) return prev;
+        const target = prev[idx];
+        const remaining = [...prev.slice(0, idx), ...prev.slice(idx + 1)];
+        if (result === 'again') {
+          return [...remaining, { ...target, box: 1 }];
+        }
+        return remaining;
+      });
+
+      // Persist Leitner box & next_review_at to Firestore in the background
+      reviewFlashcard(wordId, result).catch((err) => {
+        console.error('Failed to persist flashcard review:', err);
+        void refreshFlashcards();
+      });
+    },
+    [refreshFlashcards]
+  );
 
   return (
     <div className="h-[100dvh] w-full max-w-md mx-auto flex flex-col overflow-hidden bg-white dark:bg-slate-900 sm:shadow-xl sm:border-x sm:border-slate-200/70 dark:sm:border-slate-800 transition-colors">
@@ -351,19 +395,15 @@ export default function App() {
           />
         </>
       ) : (
-        <main className="flex-1 overflow-y-auto px-4 py-8 flex flex-col items-center justify-center text-center gap-3">
-          <div className="w-14 h-14 rounded-2xl bg-violet-100 dark:bg-violet-900/50 text-violet-700 dark:text-violet-300 flex items-center justify-center text-2xl font-bold">
-            {dueCount}
-          </div>
-          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-            Flashcards Ready
-          </h2>
-          <p className="text-sm text-slate-600 dark:text-slate-400 max-w-xs">
-            {dueCount} due {dueCount === 1 ? 'word' : 'words'} synced from Firestore and{' '}
-            {starterDecks.length} starter {starterDecks.length === 1 ? 'deck' : 'decks'} loaded.
-            Interactive 3D Leitner flip cards arrive in Phase 3.
-          </p>
-        </main>
+        <FlashcardView
+          dueCards={dueCards}
+          starterDecks={starterDecks}
+          isLoading={flashcardsLoading}
+          onReviewDueCard={handleReviewDueCard}
+          onRefreshDue={() => void refreshFlashcards()}
+          voice={activePersona.voice}
+          playbackRate={playbackRate}
+        />
       )}
 
       <SettingsDrawer
