@@ -8,3 +8,9 @@ dist/
 # Override root Python .gitignore rule for lib/
 !src/lib/
 !src/lib/*
+
+# wrangler files
+.wrangler
+.dev.vars*
+!.dev.vars.example
+!.env.example
