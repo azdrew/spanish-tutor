@@ -4,6 +4,7 @@ python-multipart
 google-genai
 google-cloud-firestore
 edge-tts
+httpx
 pyyaml
 python-dotenv
 pydantic

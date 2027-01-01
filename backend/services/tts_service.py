@@ -3,12 +3,10 @@
 Extracted from tutor.py as async-native for FastAPI.
 """
 
-import asyncio
-import http.client
 import re
-import urllib.parse
 from typing import Optional
 
+import httpx
 from loguru import logger
 
 try:
@@ -33,31 +31,25 @@ def _clean_tts_text(text: str) -> str:
     return clean
 
 
-def _google_translate_tts_sync(clean_text: str) -> Optional[bytes]:
-    conn: Optional[http.client.HTTPSConnection] = None
+async def _google_translate_tts(clean_text: str) -> Optional[bytes]:
     try:
         tts_text = clean_text[:300]
-        path = (
-            "/translate_tts"
-            f"?ie=UTF-8&tl=es&client=tw-ob&q={urllib.parse.quote(tts_text)}"
-        )
-        conn = http.client.HTTPSConnection("translate.google.com", timeout=5)
-        conn.request(
-            "GET",
-            path,
-            headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"},
-        )
-        res = conn.getresponse()
-        if 200 <= res.status < 300:
-            return res.read()
-        logger.error(f"Fallback Google TTS returned HTTP {res.status}")
-        return None
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            res = await client.get(
+                "https://translate.google.com/translate_tts",
+                params={
+                    "ie": "UTF-8",
+                    "tl": "es",
+                    "client": "tw-ob",
+                    "q": tts_text,
+                },
+                headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"},
+            )
+            res.raise_for_status()
+            return res.content
     except Exception as exc:
         logger.error(f"Fallback Google TTS generation error: {exc}")
         return None
-    finally:
-        if conn is not None:
-            conn.close()
 
 
 async def synthesize_speech(
@@ -87,5 +79,5 @@ async def synthesize_speech(
         except Exception as exc:
             logger.warning(f"Edge TTS error ({exc}). Falling back to Google TTS...")
 
-    # 2. Fast Reliable Fallback: Google Translate TTS (run off event loop)
-    return await asyncio.to_thread(_google_translate_tts_sync, clean)
+    # 2. Fast Reliable Fallback: Google Translate TTS via async httpx
+    return await _google_translate_tts(clean)
