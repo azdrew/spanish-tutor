@@ -1,5 +1,5 @@
 {
-  // Cloudflare Worker SPA configuration for Spanish Tutor AI
+  // Cloudflare Worker SPA configuration for Spanish Tutor AI (production: main)
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "azdrew-spanish-tutor",
   "compatibility_date": "2026-12-08",

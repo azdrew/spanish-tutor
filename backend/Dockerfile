@@ -1,3 +1,4 @@
+# Lean Cloud Run container for Spanish Tutor FastAPI backend
 FROM python:3.11-slim
 
 ENV PYTHONUNBUFFERED=1
