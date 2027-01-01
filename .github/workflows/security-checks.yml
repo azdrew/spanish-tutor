@@ -1,0 +1,72 @@
+name: Pre-Deploy Security Checks
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  python-security:
+    name: Python Security (Bandit & pip-audit)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install security tools
+        run: |
+          python -m pip install --upgrade pip
+          pip install bandit pip-audit
+
+      - name: Run Bandit (static analysis)
+        run: bandit -r backend -ll -ii --exclude .venv,venv,tests
+
+      - name: Run pip-audit (dependency vulnerabilities)
+        run: pip-audit -r backend/requirements.txt
+
+  react-security:
+    name: React Security (Typecheck & npm audit)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run TypeScript strict static check
+        run: npx tsc -b
+
+      - name: Run npm audit
+        run: npm audit --audit-level=high
+
+  semgrep-scan:
+    name: Semgrep CE (Cross-Stack SAST)
+    runs-on: ubuntu-latest
+    container:
+      image: semgrep/semgrep
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Run Semgrep Community Edition
+        run: semgrep scan --config auto --error

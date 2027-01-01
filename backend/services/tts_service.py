@@ -40,11 +40,13 @@ def _google_translate_tts_sync(clean_text: str) -> Optional[bytes]:
             "https://translate.google.com/translate_tts"
             f"?ie=UTF-8&tl=es&client=tw-ob&q={urllib.parse.quote(tts_text)}"
         )
+        if not tts_url.startswith("https://translate.google.com/"):
+            raise ValueError("Invalid TTS fallback URL scheme or host")
         tts_req = urllib.request.Request(
             tts_url,
             headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"},
         )
-        with urllib.request.urlopen(tts_req, timeout=5) as res:
+        with urllib.request.urlopen(tts_req, timeout=5) as res:  # nosec B310
             return res.read()
     except Exception as exc:
         logger.error(f"Fallback Google TTS generation error: {exc}")
