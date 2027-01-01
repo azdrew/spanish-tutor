@@ -2,127 +2,67 @@
 
 ## 1. Project Overview & Environment
 
-* **Primary Language:** Python 3.x
-* **UI Framework:** Streamlit (Single-file web application in `tutor.py`)
-* **Configuration:** `config.yaml` (Loads personas, UI settings, and preset starter decks)
-* **Database / Cloud State:** Firebase Cloud Firestore (`google-cloud-firestore`)
-* **Deployment & Execution:** 
-  * Local: macOS (VS Code) -> local Streamlit server (`.venv/bin/streamlit run tutor.py`)
-  * Container / Cloud: Google Cloud Run via `Dockerfile` (Port 8080, headless, Cloud Run IAM Application Default Credentials / `firebase-key.json`)
-  * Git Pipeline: GitHub Repository (`dev` branch for features, `main` for Cloud Run automated deployments)
+* **Architecture:** Decoupled monorepo (`backend/` FastAPI REST API + `frontend/` Vite/React/TypeScript/Tailwind SPA).
+* **Configuration:** `backend/config.yaml` (Personas, system instructions, and preset starter decks).
+* **Database / Cloud State:** Firebase Cloud Firestore (`google-cloud-firestore`, no `firebase-admin`).
+* **Deployment & Execution:**
+  * **Local:** FastAPI via `uvicorn main:app --reload --port 8080` + Vite dev server on `http://localhost:5173`.
+  * **Backend Cloud:** Google Cloud Run via lean `backend/Dockerfile` (`python:3.11-slim`, Port 8080, native IAM Application Default Credentials).
+  * **Frontend Cloud:** Cloudflare Workers Static Assets via `frontend/wrangler.jsonc` (`azdrew-spanish-tutor`) with production `VITE_API_BASE_URL` pointing to Cloud Run.
 
-### 2. API Configuration & Secrets Management
+---
 
-* **SDK Package & LLM Models:** `google-genai` connecting to `gemini-flash-lite-latest` (primary), with resilient fallbacks to `gemini-3.5-flash-lite` and `gemini-3.8-flash`. Structured JSON output guarantees accurate audio transcription and clean conversational responses without 503/429 hang loops.
-* **Speech Engine (TTS):** Microsoft Edge Neural TTS (`edge-tts`) as primary speech engine (`es-MX-DaliaNeural` for Gabby, `es-MX-JorgeNeural` for Mateo). Provides unlimited requests (zero daily quota caps), natural human-sounding Latin American Spanish prosody, and speed pacing support (`-15%` for 0.8x, `+0%` for 1.0x, `+15%` for 1.2x). Auto-falls back to Google Translate TTS (`translate_tts`, 0.3s latency) if network drops occur.
-* **Secret Keys & Credentials Resolution:**
-  * `get_secret(key, default=None)` helper prioritizes `os.getenv` (Cloud Run environment variables) with safe `st.secrets` fallback wrapped in `try/except`.
-  * `get_firestore_client()` checks local `firebase-key.json`, Streamlit Cloud `st.secrets["firebase"]`, and falls back to Cloud Run Application Default Credentials (`GOOGLE_CLOUD_PROJECT="spanish-tutor-e7616"`).
-  * Secrets are strictly excluded via `.gitignore`.
+## 2. API Configuration, Speech & Secrets Management
 
-## 3. Database Schema (Firebase Firestore)
+* **LLM Engine (`backend/services/gemini_service.py`):**
+  * Uses `google-genai` connecting to `gemini-flash-lite-latest` (primary), with automatic fallbacks to `gemini-3.5-flash-lite` and `gemini-3.8-flash`.
+  * Single-pass structured JSON response (`application/json`) returning `transcription`, `reply`, and `translation` in one round-trip, plus regex extraction for `[SAVE: spanish | english]` vocabulary tags.
+* **Speech Engine (`backend/services/tts_service.py`):**
+  * Async-native Microsoft Edge Neural TTS (`edge-tts` — `es-MX-DaliaNeural` for Gabby, `es-MX-JorgeNeural` for Mateo).
+  * Maps numeric playback rates (`0.8`, `1.0`, `1.2`) directly to Edge TTS rate modifiers (`-20%`, `+0%`, `+20%`), streaming `audio/mpeg` bytes with automatic Google Translate TTS fallback.
+* **Background Persistence & Credentials (`backend/services/firestore_service.py`):**
+  * Replaces daemon threads with FastAPI `BackgroundTasks` so Cloud Run keeps CPU allocated until Firestore `[SAVE]` writes complete.
+  * Checks local `firebase-key.json` first for local dev, falling back to Cloud Run IAM Application Default Credentials (`GOOGLE_CLOUD_PROJECT="spanish-tutor-e7616"`).
+  * `GEMINI_API_KEY` and `ALLOWED_ORIGINS` are configured via environment variables (`.env` locally, Cloud Run env vars/secrets in production).
+
+---
+
+## 3. REST API Contract (`backend/main.py`)
+
+| Endpoint | Method | Purpose |
+| :--- | :--- | :--- |
+| `/api/health` | `GET` | Cloud Run health check (`{ "status": "ok" }`). |
+| `/api/config` | `GET` | Returns personas (`Gabby`, `Mateo`) and `starter_decks` from `config.yaml`. |
+| `/api/chat` | `POST` | `multipart/form-data` (`persona_id`, `history`, `audio` or `text`, `feedback_rigor`) -> `{ transcript, reply, translation, saved_words }`. |
+| `/api/tts` | `POST` | JSON `{ text, voice, rate }` -> streams `audio/mpeg`. |
+| `/api/flashcards` | `GET` | Returns due Firestore words (`next_review_at <= now`) plus `due_count` and `total_count`. |
+| `/api/flashcards/{word_id}` | `PATCH` | JSON `{ result: "again" \| "good" }` -> updates Leitner `box` (1–5) and `next_review_at`. |
+
+---
+
+## 4. Database Schema (Firebase Firestore)
 
 * **Base Reference:** `users/default_user/`
-* **Subcollection 1:** `words/` (Document ID = Spanish Word)
-    * Fields: `english`, `box` (1-5), `last_reviewed`, `next_review`, `image_url`
-* **Subcollection 2:** `chat_sessions/` (Document ID = Timestamp ID)
-    * Fields: `timestamp`, `title`, `messages` array
-* **Subcollection 3:** `user_settings/` (Document ID = `config`)
-    * Fields: `tutor_persona`, `feedback_style`, `speech_speed`, `streak_days`
+* **Subcollection:** `words/` *(Document ID = lowercased Spanish word/phrase)*
+  * `spanish` (`string`): Display Spanish word or phrase.
+  * `english` (`string`): English translation.
+  * `box` (`int`, 1–5): Leitner SRS box (`1`=1d, `2`=3d, `3`=7d, `4`=14d, `5`=30d).
+  * `last_reviewed` (`ISO-8601 UTC string`): Timestamp of last review.
+  * `next_review_at` (`ISO-8601 UTC string`): Timestamp when next due (maintains backward compatibility with legacy `next_review`).
+  * `image_url` (`string`): Optional media URL.
 
-## 4. Tutor Personas & Operational Rules
+---
 
-* **Personas:** Gabriella "Gabby" (Default, warm, female voice: `es-MX-DaliaNeural`, avatar: `assets/gabby.jpg`, banner: `assets/gabby-banner.jpg`) / Mateo (Secondary, patient male voice: `es-MX-JorgeNeural`, avatar: `assets/mateo.jpg`, banner: `assets/mateo-banner.jpg`).
-* **Language Pacing:** Speak primarily in Latin American Spanish; switch briefly to English for major grammar or structural corrections.
-* **Feedback Rigor Settings:** Controlled via sidebar (Soft / Balanced / Strict).
-* **Automated Word Tracking:** Gemini appends hidden `[SAVE: spanish_word | english_translation]` tags when the user struggles. Regex strips tags for UI display, and an asynchronous daemon thread (`threading.Thread`) upserts words to Firestore `words/` in the background without blocking the UI or audio playback.
-* **Silence Helper:** "💡 What to say?" hint chip opens suggestions when tapped or after 5 seconds of silence.
+## 5. Frontend UI Architecture (`frontend/src/`)
 
-## 5. Visual UI Structure & Layout (`tutor.py`)
-
-### Navigation & View Modes
-* **Top Navigation:** `st.segmented_control` seamlessly toggles between **💬 Conversación** and **🎴 Flashcards**.
-* **Sidebar Mirror:** `st.radio` in the sidebar also allows switching views.
-
-### Sidebar (`st.sidebar`)
-* View Mode Selector (💬 Conversación / 🎴 Flashcards)
-* Tutor Persona Selector (Gabby / Mateo)
-* Speech Speed slider (`0.8x`, `1.0x`, `1.2x`) and Feedback Rigor controls
-* User streak counter (🔥 X Days) and level display
-* Past chat history session selector
-* Pre-made Starter Deck Importer (`config.yaml`)
-
-### View 1 ("💬 Conversación") — Praktika Voice-First Experience
-* **Header Auto-Collapse:**
-    * Initial state (<2 user turns): Displays full-width 16:9 hero banner (`assets/gabby-banner.jpg` or `assets/mateo-banner.jpg`) and tutor title card.
-    * Active state (>=2 user turns): Unmounts large hero image and replaces it with a slim, single-row status bar (avatar thumbnail + level badge) to maximize vertical chat space.
-* **Text-Message Conversational Feed:**
-    * Chat history renders as asymmetric speech bubbles (`st.chat_message`):
-        * **Assistant (Gabby/Mateo):** Soft gray card (`#F3F4F6`) with dark slate typography.
-        * **User (Student):** Sleek violet pill (`#7C3AED`) with white typography, right-aligned.
-    * Audio display widgets are replaced with the user's transcribed spoken text for readable, message-style chat logs, featuring an inline speaker icon inside the student bubble for optional audio replay.
-    * Assistant bubbles feature inline 🔊 TTS Audio replay and 文A Google Translate toggles in a clean horizontal row.
-    * **Centered Typing Indicator:** A 3-dot pulse animation (`•••`) horizontally and vertically centered directly within the tutor's chat bubble during response generation.
-* **Praktika Bottom Action Bar:**
-    * **Push-to-Talk Microphone Button:** Pinned to viewport bottom center (`bottom: 20px; left: 50%; transform: translateX(-50%)`). Stripped of all bounding boxes, borders, and labels to leave a focused, 76px circular mic button.
-    * **Left Floating `+` Button:** Fixed at bottom left (`bottom: 28px`), allowing users to toggle a text input bar (`st.chat_input`) with automatic dismissal on submit.
-    * **Viewport Clearance:** Bottom padding (`9.5rem`) on `stMainBlockContainer` preventing mobile keyboard clipping and ensuring chat always scrolls cleanly above floating controls.
-
-### View 2 ("🎴 Flashcards")
-* Accessible at any time via the top segmented control or sidebar.
-* **Starter Decks Expander:** Displays available pre-made decks from `config.yaml` (*Numbers 1–10*, *Days & Months*, *Body Parts*).
-* **Leitner Progress Metric:** Shows total saved words synced with Cloud Firestore.
-* **Upcoming Checkpoint 2 Iteration:** Interactive card review mode with Pexels visual cues and "Say the Word" audio evaluation.
-
-```text
- ========================================================================
-[ st.set_page_config(layout="centered") ]                               
-========================================================================
-
-+----------------------------------------------------------------------+
-|            [ 💬 Conversación ]    [ 🎴 Flashcards ]                  |
-|                   (st.segmented_control Top Nav)                     |
-+----------------------------------------------------------------------+
-|                         DYNAMIC TOP BANNER                           |
-|                                                                      |
-|  STATE A: (user_turns < 2) -> Initial Onboarding                     |
-|  +----------------------------------------------------------------+  |
-|  | [ 🖼️ 16:9 Tutor Banner Image: assets/gabby-banner.jpg ]        |  |
-|  | **Gabby — Tu Tutora de Español**                               |  |
-|  | Warm & encouraging Latin American Spanish practice.            |  |
-|  +----------------------------------------------------------------+  |
-|                                                                      |
-|  STATE B: (user_turns >= 2) -> Auto-Collapsed Slim Status Bar        |
-|  +----------------------------------------------------------------+  |
-|  | [ 👤 42px Avatar ]  **Gabby** · *A2 Práctica Diaria*           |  |
-|  +----------------------------------------------------------------+  |
-+----------------------------------------------------------------------+
-|--------------------------- st.divider() -----------------------------|
-+----------------------------------------------------------------------+
-|                CONVERSATIONAL CHAT FEED (st.chat_message)            |
-|                                                                      |
-|   +-------------------------------------------------------------+    |
-|   | 👤 User Speech Bubble (Right-aligned violet #7C3AED)        |    |
-|   | "Hola Gabby, ¿cómo estás hoy? Quiero practicar español."     |    |
-|   | [ 🔊 Replay My Voice ]                                      |    |
-|   +-------------------------------------------------------------+    |
-|                                                                      |
-|   +-------------------------------------------------------------+    |
-|   | 👩‍🏫 Gabby Speech Bubble (Left-aligned soft gray #F3F4F6)      |    |
-|   | "¡Hola! Estoy muy bien. ¿Qué hiciste esta mañana?"          |    |
-|   | [ 🔊 Escuchar ]   [ 文A Traducir ]                           |    |
-|   +-------------------------------------------------------------+    |
-|                                                                      |
-|   (While generating response: centered typing pulse [ • • • ])       |
-|                                                                      |
-+----------------------------------------------------------------------+
-|                                                                      |
-|               PRAKTIKA VOICE-FIRST FLOATING CONTROLS                 |
-|                                                                      |
-|  +-------------------+       +--------------------+                  |
-|  | [ + ] Toggle Text |       |  ( 🎙️ ) Push-To-Talk|                  |
-|  +-------------------+       +--------------------+                  |
-|  (Fixed Bottom-Left)         (Fixed Bottom-Center)                   |
-|                                                                      |
-+----------------------------------------------------------------------+
-```
+* **Shell (`App.tsx`):** Locked `h-[100dvh] max-w-md mx-auto flex flex-col overflow-hidden` viewport so the document itself never scrolls, with Light / Dark / System theme mode synced to `<html class="dark">` and `localStorage`.
+* **Top Navigation (`TopNav.tsx`):** Segmented tab bar (`Conversation` | `Flashcards` with live `dueCount` badge) plus `⚙️` Settings button.
+* **Conversation View:**
+  * `HeroBanner.tsx`: 16:9 persona banner with persona & speed pills on turns 0–1; collapses smoothly to a 48px status bar (`● Gabby • MX` + `0.8x / 1.0x / 1.2x`) on turn 2+.
+  * `ChatFeed.tsx` & `MessageBubble.tsx`: Independent scrollable message feed with left-aligned tutor bubbles (inline `Listen` TTS replay, zero-flicker `文A Translate` / `Hide` drawer, `Saved: "word"` pills), right-aligned violet user transcript bubbles, and centered `•••` typing indicator.
+  * `VoiceDock.tsx`: Pinned bottom bar with centered circular `MediaRecorder` push-to-talk mic button (pulsing red ring while recording) and `✎` toggle for text input mode.
+* **Flashcards View (`FlashcardView.tsx` & `LeitnerCard.tsx`):**
+  * Horizontally scrollable deck selector pills (`Due Today (N)` + `config.yaml` starter decks) and session progress bar.
+  * 3D CSS `rotateY(180deg)` flip card with color-coded `Box 1–5` badge and non-flipping `🔊` TTS button (`e.stopPropagation()`).
+  * Bottom dock: **Show Answer** before flip -> optimistic **Again (Box 1)** and **Good (Box + 1)** controls after flip.
+* **Settings Drawer (`SettingsDrawer.tsx`):** Slide-over drawer for Appearance (`Light` / `Dark` / `System`), Tutor Persona, Feedback Rigor (`Balanced` / `Soft` / `Strict`), Speech Speed, Auto-play voice toggle, Active Streak, and System Health Check.

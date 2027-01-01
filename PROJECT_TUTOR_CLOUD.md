@@ -1,60 +1,55 @@
-# Project Context: Spanish Tutor App Cloud Run Deployment
+# Project Context: Spanish Tutor Cloud Deployment (Cloud Run + Cloudflare)
 
 ## Executive Summary
-This document isolates the cloud deployment context for the conversational, Python-based Spanish Tutor Web Application. The application is containerized and hosted on Google Cloud Run as a serverless micro-service connecting to Firebase Cloud Firestore.
+Spanish Tutor AI runs on a decoupled, serverless two-tier cloud architecture designed for ~1–2s backend cold starts, zero-flicker mobile voice interaction, and near-zero idle cost:
+1. **Backend API (`backend/`):** Containerized **FastAPI** service on **Google Cloud Run** (Port 8080) authenticating to **Google Cloud Firestore** via native IAM Application Default Credentials (ADC).
+2. **Frontend SPA (`frontend/`):** Static **Vite + React + Tailwind** single-page application deployed to **Cloudflare** (`azdrew-spanish-tutor` via `wrangler.jsonc` and `@cloudflare/vite-plugin`).
 
-## Device & Environment Settings
-- **Hardware:** MacBook Pro (Intel-based, 13-inch, 2020)
-- **Local Workspace:** VS Code / AntiGravity IDE
-- **Current Runtime Environment:** Google Cloud Run & local Streamlit development
-- **Target Infrastructure:** Google Cloud Run (Containerized Docker micro-service)
-- **Target Database:** Google Cloud Firestore (leveraging Application Default Credentials - ADC)
+---
 
-## Application Architecture & Workflow
-1. **User Frontend:** Streamlit web interface (`tutor.py`) presenting a Praktika voice-first conversational tutor.
-2. **AI Dialect Optimization:** Deep interaction loop leveraging the `google-genai` SDK (`gemini-flash-lite-latest` primary, with `gemini-3.5-flash-lite` and `gemini-3.8-flash` resilient fallbacks) configured for Latin American Spanish.
-3. **Voice Engineering Pipeline:** Text-to-speech output powered by Microsoft Edge Neural TTS (`edge-tts` — `es-MX-DaliaNeural` for Gabby, `es-MX-JorgeNeural` for Mateo) with speed pacing (0.8x, 1.0x, 1.2x) and instant Google Translate TTS fallback.
-4. **Data Management Sync:** Cloud Firestore for asynchronous persistence of vocabulary word banks (`words/`), session logs (`chat_sessions/`), and user configuration (`user_settings/`).
+## 1. Backend Deployment — Google Cloud Run (`backend/`)
 
-## Build Configurations Managed via IDE
+### Lean Container Design (`backend/Dockerfile`)
+Optimized for minimal image size and fast Python startup (no `build-essential`, pre-compiled `.pyc` bytecode, and no heavy UI frameworks):
 
-### requirements.txt Target Dependencies
-```text
-streamlit
-google-genai
-google-cloud-firestore
-firebase-admin
-loguru
-pydantic
-pydantic-settings
-pyyaml
-python-dotenv
-requests
-edge-tts
-```
-
-### Dockerfile Blueprint (Optimized for Cold Starts & Cloud Run)
 ```dockerfile
 FROM python:3.11-slim
 
-ENV PYTHONDONTWRITEBYTECODE=1
 ENV PYTHONUNBUFFERED=1
 
 WORKDIR /app
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential \
-    && rm -rf /var/lib/apt/lists/*
-
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir --compile -r requirements.txt
 
 COPY . .
 
 EXPOSE 8080
 
-ENTRYPOINT ["streamlit", "run", "tutor.py", "--server.port=8080", "--server.address=0.0.0.0", "--server.enableCORS=false", "--server.headless=true"]
+ENTRYPOINT ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8080"]
 ```
 
-### Continuous Deployment Pipeline
-Managed via a Git-triggered Cloud Build framework pushing directly to Artifact Registry and Cloud Run, scaling to zero instances when idle (`--min-instances 0`) to maintain a strict free-tier/cost-effective footprint.
+### Cloud Run Runtime Settings
+- **Build Context:** `backend/` (`backend/Dockerfile`, filtered by `backend/.dockerignore` so `.env` and `firebase-key.json` are never baked into the image).
+- **Environment Variables:**
+  - `GEMINI_API_KEY`: Google GenAI API key.
+  - `GOOGLE_CLOUD_PROJECT`: `spanish-tutor-e7616` (used automatically by `google-cloud-firestore` ADC).
+  - `ALLOWED_ORIGINS`: Comma-separated CORS origins (defaults to `http://localhost:5173,https://spanish-tutor.andrewsandstrom.com`).
+- **CPU Lifecycle Safety:** Vocabulary `[SAVE: spanish | english]` writes execute inside FastAPI `BackgroundTasks` rather than daemon threads so Cloud Run keeps CPU allocated until Firestore upserts complete, while still scaling to zero (`--min-instances 0`) when idle.
+- **Health Probe:** `GET /api/health` -> `{"status": "ok"}`.
+
+---
+
+## 2. Frontend Deployment — Cloudflare (`frontend/`)
+
+### Configuration (`frontend/wrangler.jsonc` & `.env.production`)
+- **Worker Name:** `azdrew-spanish-tutor`
+- **Assets Directory:** `./dist` with `"not_found_handling": "single-page-application"`
+- **Production Backend URL (`frontend/.env.production`):**
+  ```ini
+  VITE_API_BASE_URL=https://spanish-tutor-417870616153.us-central1.run.app
+  ```
+- **Build & Deploy Commands (`frontend/package.json`):**
+  - Build: `npm run build` (`tsc -b && vite build`)
+  - Preview locally in Wrangler: `npm run preview`
+  - Deploy: `npm run deploy` (`npm run build && wrangler deploy`)

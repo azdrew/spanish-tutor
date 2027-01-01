@@ -25,21 +25,25 @@ spanish-tutor/
 │   └── requirements.txt          # FastAPI stack (no streamlit, no firebase-admin)
 ├── frontend/
 │   ├── public/
+│   │   ├── assets/               # Persona avatars & 16:9 banners
 │   │   └── manifest.json         # Basic PWA manifest for mobile home-screen install
 │   ├── src/
-│   │   ├── App.tsx               # 100dvh flex shell, active tab & persona state
+│   │   ├── App.tsx               # 100dvh flex shell, theme sync, active tab & persona state
 │   │   ├── components/
-│   │   │   ├── TopNav.tsx        # Segmented control (Conversación | Flashcards + Due badge)
+│   │   │   ├── TopNav.tsx        # Segmented control (Conversation | Flashcards + Due badge + Settings)
 │   │   │   ├── HeroBanner.tsx    # 16:9 hero banner -> 48px status bar transition (turn >= 2)
 │   │   │   ├── ChatFeed.tsx      # Auto-scrolling chat history + typing pulse (•••)
-│   │   │   ├── MessageBubble.tsx # Asymmetric bubbles, inline replay, 文A Traducir, + Saved pill
+│   │   │   ├── MessageBubble.tsx # Asymmetric bubbles, inline replay, 文A Translate, + Saved pill
 │   │   │   ├── VoiceDock.tsx     # Circular MediaRecorder mic button + ✎ text-input toggle
 │   │   │   ├── FlashcardView.tsx # Deck pills (Due Today + starter decks), progress bar
-│   │   │   └── LeitnerCard.tsx   # 3D CSS flip card + inline TTS + Again/Good dock controls
+│   │   │   ├── LeitnerCard.tsx   # 3D CSS flip card + inline TTS + Again/Good dock controls
+│   │   │   └── SettingsDrawer.tsx# Slide-over Settings (Light/Dark/System, Persona, Rigor, Speed)
 │   │   └── lib/
 │   │       └── api.ts            # Typed fetch wrapper for the Cloud Run FastAPI backend
 │   ├── .env.example              # VITE_API_BASE_URL=http://localhost:8080
-│   └── package.json              # Vite + React + TypeScript + Tailwind CSS
+│   ├── .env.production           # Production Cloud Run backend URL
+│   ├── wrangler.jsonc            # Cloudflare Worker static SPA configuration
+│   └── package.json              # Vite + React + TypeScript + Tailwind CSS + Wrangler
 └── docs/
     └── CHECKPOINT_3_SPEC.md
 ```
@@ -175,10 +179,10 @@ Accepts JSON:
 - [x] Build `FlashcardView.tsx` and `LeitnerCard.tsx`.
 - [x] Connect `GET /api/flashcards` and optimistic `PATCH /api/flashcards/{word_id}` updates for **Again** and **Good**.
 - [x] Wire starter decks from `/api/config` alongside the live `Due Today` Firestore queue.
-- [ ] **Verify:** Flip a card, play inline `🔊` TTS without flipping, mark **Good** / **Again**, refresh the page, and confirm updated Leitner box and `next_review_at` persisted in Firestore.
+- [x] **Verify:** Flip a card, play inline `🔊` TTS without flipping, mark **Good** / **Again**, refresh the page, and confirm updated Leitner box and `next_review_at` persisted in Firestore.
 
 ### Phase 4: Deployment, DNS Cutover & Doc Sync
-- [ ] Deploy `backend/` to Cloud Run (ensure Startup CPU boost remains enabled) and verify cold-start latency.
-- [ ] Deploy `frontend/` to Cloudflare Pages with `VITE_API_BASE_URL` pointing to the Cloud Run backend URL.
-- [ ] Point `spanish-tutor.andrewsandstrom.com` to Cloudflare Pages (and optionally map `api-tutor.andrewsandstrom.com` to Cloud Run).
-- [ ] Update `README.md`, `PROJECT_CONTEXT.md`, `PROJECT_DESIGN.md`, and `docs/sprint_backlog.md` to reflect Checkpoint 3 and Task 2.7 completion before merging to `main`.
+- [x] Deploy `backend/` to Cloud Run (ensure Startup CPU boost remains enabled) and verify cold-start latency.
+- [x] Deploy `frontend/` to Cloudflare (`azdrew-spanish-tutor`) with `VITE_API_BASE_URL` pointing to the Cloud Run backend URL.
+- [x] Point `spanish-tutor.andrewsandstrom.com` to Cloudflare (and optionally map `api-tutor.andrewsandstrom.com` to Cloud Run).
+- [x] Update `README.md`, `PROJECT_CONTEXT.md`, `PROJECT_DESIGN.md`, `PROJECT_TUTOR_CLOUD.md`, and `docs/sprint_backlog.md` to reflect Checkpoint 3 and Task 2.7 completion before merging to `main`.
