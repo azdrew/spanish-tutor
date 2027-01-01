@@ -4,9 +4,9 @@ Extracted from tutor.py as async-native for FastAPI.
 """
 
 import asyncio
+import http.client
 import re
 import urllib.parse
-import urllib.request
 from typing import Optional
 
 from loguru import logger
@@ -34,23 +34,30 @@ def _clean_tts_text(text: str) -> str:
 
 
 def _google_translate_tts_sync(clean_text: str) -> Optional[bytes]:
+    conn: Optional[http.client.HTTPSConnection] = None
     try:
         tts_text = clean_text[:300]
-        tts_url = (
-            "https://translate.google.com/translate_tts"
+        path = (
+            "/translate_tts"
             f"?ie=UTF-8&tl=es&client=tw-ob&q={urllib.parse.quote(tts_text)}"
         )
-        if not tts_url.startswith("https://translate.google.com/"):
-            raise ValueError("Invalid TTS fallback URL scheme or host")
-        tts_req = urllib.request.Request(
-            tts_url,
+        conn = http.client.HTTPSConnection("translate.google.com", timeout=5)
+        conn.request(
+            "GET",
+            path,
             headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"},
         )
-        with urllib.request.urlopen(tts_req, timeout=5) as res:  # nosec B310
+        res = conn.getresponse()
+        if 200 <= res.status < 300:
             return res.read()
+        logger.error(f"Fallback Google TTS returned HTTP {res.status}")
+        return None
     except Exception as exc:
         logger.error(f"Fallback Google TTS generation error: {exc}")
         return None
+    finally:
+        if conn is not None:
+            conn.close()
 
 
 async def synthesize_speech(
