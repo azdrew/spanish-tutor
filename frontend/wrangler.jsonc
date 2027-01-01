@@ -5,7 +5,8 @@
   "observability": {
     "enabled": true
   },
-"assets": {
+  "previews": {},
+  "assets": {
     "directory": "./dist",
     "not_found_handling": "single-page-application"
   }
