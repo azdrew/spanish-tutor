@@ -1,4 +1,4 @@
-# Lean Cloud Run container for Spanish Tutor FastAPI backend
+# Lean Cloud Run container for Spanish Tutor FastAPI backend (port 8080)
 FROM python:3.11-slim
 
 ENV PYTHONUNBUFFERED=1
