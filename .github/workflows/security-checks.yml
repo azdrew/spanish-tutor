@@ -5,6 +5,9 @@ on:
     branches: [ main ]
   pull_request:
     branches: [ main ]
+  workflow_dispatch:
+  schedule:
+    - cron: '0 10 * * 1' # Every Monday at 10:00 UTC
 
 permissions:
   contents: read
@@ -70,3 +73,26 @@ jobs:
 
       - name: Run Semgrep Community Edition
         run: semgrep scan --config auto --error
+
+  live-security-scan:
+    name: Live Header & OWASP ZAP Scan
+    runs-on: ubuntu-latest
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    steps:
+      - name: Check live HTTP security headers
+        run: |
+          TARGET="https://spanish-tutor.andrewsandstrom.com"
+          HEADERS=$(curl -sIL "$TARGET")
+          echo "$HEADERS"
+          for h in "strict-transport-security" "x-content-type-options" "x-frame-options"; do
+            if ! echo "$HEADERS" | grep -iq "^$h:"; then
+              echo "::warning::Missing security header: $h on $TARGET"
+            fi
+          done
+
+      - name: Run OWASP ZAP Baseline Scan (passive)
+        uses: zaproxy/action-baseline@de8ad967d3548d44ef623df22cf95c3b0baf8b25 # v0.15.0
+        with:
+          target: 'https://spanish-tutor.andrewsandstrom.com'
+          fail_action: false
+          allow_issue_writing: false
